@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hippoca | Customer support and ticket management</title>
+<link rel="preconnect" href="https://api.fontshare.com">
+<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600,700&display=swap">
+<link rel="stylesheet" href="ui.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="side" id="side" aria-label="Main navigation">
+    <a class="brand" href="index.html" aria-label="Hippoca home"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="5" width="22" height="22" rx="6" transform="rotate(45 16 16)" fill="#8ED442"/><rect x="12" y="12" width="8" height="8" rx="2" transform="rotate(45 16 16)" fill="#073F42"/></svg>Hippoca</a>
+    <label class="rolepick">View
+      <select id="roleSelect" aria-label="Switch role">
+        <option value="customer">Customer view</option>
+        <option value="agent">Support agent view</option>
+        <option value="manager">Support manager view</option>
+        <option value="admin">Administrator view</option>
+      </select>
+    </label>
+    <nav id="nav"></nav>
+    <div class="promo" id="promo" hidden></div>
+    <div class="profile"><span class="av" id="meAv">MC</span><div><b id="meName">Emma Collins</b><div class="online">Online</div></div></div>
+  </aside>
+  <div class="content">
+    <header class="top">
+      <button class="menu btn alt" id="menuBtn" aria-label="Open menu">Menu</button>
+      <div class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="gs" placeholder="Search tickets, articles, or customers..." aria-label="Search"><kbd>⌘ K</kbd></div>
+      <button class="bell" id="bell" aria-label="Overdue tickets" data-go="overdue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 1112 0c0 6 2 7 2 7H4s2-1 2-7"/><path d="M10 20a2 2 0 004 0"/></svg><span id="bellN"></span></button>
+      <div class="acct"><button class="avbtn" id="acct" aria-haspopup="menu" aria-expanded="false" aria-label="Account menu"><span class="av" id="topAv">EC</span></button><div class="menu-pop" id="acctMenu" role="menu" hidden></div></div>
+    </header>
+    <main id="app" tabindex="-1"></main>
+  </div>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="ui.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
