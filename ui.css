@@ -34,3 +34,7 @@
 .hui-skel .sk-row i.tall{height:260px}
 @keyframes hui-sh{from{background-position:100% 0}to{background-position:0 0}}
 @media(prefers-reduced-motion:reduce){.hui-track,.hui-skel i,.hui-pal-box{animation:none}}
+
+.pimg{border-radius:50%;object-fit:cover;display:block;flex:none;background:#E8F5F0}
+.hui-av{overflow:hidden;padding:0}
+.hui-av .pimg{border:0}

@@ -8,6 +8,7 @@
       name="description"
       content="Hippoca brings tickets, AI assistance and a knowledge base into one support workspace."
     />
+    <link rel="icon" type="image/png" href="favicon.png" />
     <link rel="preconnect" href="https://api.fontshare.com" />
     <link
       rel="stylesheet"
@@ -340,16 +341,30 @@
         </div>
       </section>
 
-      <section aria-label="Get started">
+      <section aria-label="Get started" class="cta2s">
         <div class="wrap">
-          <div class="band">
-            <div>
+          <div class="cta2" data-spotlight>
+            <div class="cta2-copy">
+              <span class="eyebrow">Start in minutes</span>
               <h2>Give your customers a better support experience.</h2>
-              <p>Get started today and see the difference Hippoca can make.</p>
+              <p>Bring chat, tickets and your knowledge base into one workspace and let your team resolve issues faster.</p>
+              <form class="cta2-form" action="app.html" method="get">
+                <label class="sr" for="cta-email">Work email</label>
+                <input id="cta-email" name="email" type="email" placeholder="Enter your work email" autocomplete="email" />
+                <button class="btn lime" type="submit">Start free trial &rarr;</button>
+              </form>
+              <ul class="cta2-checks">
+                <li><span class="tick"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span>No credit card required</li>
+                <li><span class="tick"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span>Set up in minutes</li>
+                <li><span class="tick"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span>Cancel anytime</li>
+              </ul>
+              <a class="cta2-link" href="#resources">Talk to our team &rarr;</a>
             </div>
-            <div class="r">
-              <a class="btn lime" href="app.html">Start free trial &rarr;</a
-              ><a class="t" href="#resources">Talk to our team &rarr;</a>
+            <div class="cta2-art" aria-hidden="true">
+              <div class="ring r1"></div><div class="ring r2"></div>
+              <div class="fcard c1"><span class="pl h">High</span><b>Payment failed but amount deducted</b><small>#8790 &middot; Billing &amp; Payments</small></div>
+              <div class="fcard c2"><img src="logo-icon.png" alt="" /><div><b>Hippoca Assistant</b><small>Refunds are available within 14 days.</small></div></div>
+              <div class="fcard c3"><div class="stars5">&#9733;&#9733;&#9733;&#9733;&#9733;</div><b>Resolved in 4 minutes</b><small>Customer satisfaction 5 of 5</small></div>
             </div>
           </div>
         </div>
@@ -360,32 +375,7 @@
       <div class="wrap">
         <div class="fgrid">
           <div>
-            <a class="brand" href="index.html" style="padding: 0"
-              ><svg
-                viewBox="0 0 32 32"
-                aria-hidden="true"
-                style="width: 34px; height: 34px"
-              >
-                <rect
-                  x="5"
-                  y="5"
-                  width="22"
-                  height="22"
-                  rx="6"
-                  transform="rotate(45 16 16)"
-                  fill="#8ED442"
-                />
-                <rect
-                  x="12"
-                  y="12"
-                  width="8"
-                  height="8"
-                  rx="2"
-                  transform="rotate(45 16 16)"
-                  fill="#073F42"
-                /></svg
-              >Hippoca</a
-            >
+            <a class="brand" href="index.html" style="padding: 0"><img src="logo.png" alt="Hippoca" width="170" /></a>
             <p style="font-size: 13px; color: #43556b; margin-top: 8px">
               Smarter support. Happier customers.
             </p>
