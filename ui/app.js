@@ -68,7 +68,8 @@ var KEY='hippoca.v1';
 try{var raw=localStorage.getItem(KEY);if(raw){var sv=JSON.parse(raw);if(sv&&sv.tickets&&sv.tickets.length){tickets=sv.tickets;nextId=sv.nextId||nextId;}}}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify({tickets:tickets,nextId:nextId}));}catch(e){}}
 var ROLE_NAME={customer:'Customer',agent:'Support agent',manager:'Support manager',admin:'Administrator'};
-var S={qs:'',sort:'due',showDetail:false,animate:true,kbQ:'',role:'customer',view:'overview',sel:null,filter:'all',myTicket:null,chat:[],lastKb:null,kbOpen:null,suggest:null,draft:'',files:[]};
+var S={qs:'',sort:'due',showDetail:false,animate:true,kbQ:'',role:'customer',view:'overview',sel:null,filter:'all',myTicket:null,chat:[],lastKb:null,kbOpen:null,suggest:null,draft:'',files:[],
+ chatLoaded:false,chatLoading:false,chatPending:false,chatErr:null,chatRetry:null};
 var HEADS={overview:'Overview',chat:'Help chat',kb:'Knowledge base',newticket:'New ticket',mytickets:'My tickets',inbox:'Agent inbox',overdue:'Overdue tickets',analytics:'Analytics',templates:'Reply templates',team:'Team',rules:'Handoff rules'};
 var NAV={
  customer:['overview','chat','kb','newticket','mytickets'],
@@ -122,6 +123,52 @@ function createTicket(o){
   thread:o.thread,history:[{t:Date.now(),text:'Ticket created'}]};
  if(o.status==='escalated')t.history.push({t:Date.now(),text:'Escalated from chat to human support'});
  tickets.unshift(t);return t;
+}
+
+/* ---------- supabase backend ---------- */
+var CFG=window.HIPPOCA_CONFIG||{};
+var SID_KEY='hippoca_session';
+function sessionId(){
+ var s=null;try{s=localStorage.getItem(SID_KEY);}catch(e){}
+ if(!s){s=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():'s'+Date.now()+Math.random().toString(36).slice(2);try{localStorage.setItem(SID_KEY,s);}catch(e){}}
+ return s;
+}
+function apiHeaders(){return {'apikey':CFG.ANON_KEY,'Authorization':'Bearer '+CFG.ANON_KEY,'Content-Type':'application/json'};}
+function base(u){return String(u||'').replace(/\/$/,'');}
+function toMsg(row){return {who:row.role==='user'?'me':'ai',text:row.content,source:row.source||null};}
+function loadHistory(){
+ if(S.chatLoaded||S.chatLoading||!CFG.SUPABASE_URL)return;
+ S.chatLoading=true;
+ fetch(base(CFG.SUPABASE_URL)+'/rest/v1/messages?session_id=eq.'+encodeURIComponent(sessionId())+'&select=role,content,source,created_at&order=created_at.asc',{headers:apiHeaders()})
+ .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
+ .then(function(rows){S.chatLoaded=true;S.chatLoading=false;if(rows&&rows.length&&!S.chatPending)S.chat=rows.map(toMsg);if(S.view==='chat')render();})
+ .catch(function(err){S.chatLoaded=true;S.chatLoading=false;S.chatErr='Could not load your saved conversation.';if(S.view==='chat')render();if(window.console)console.error('history',err);});
+}
+function askAssistant(q,history){
+ return fetch(base(CFG.SUPABASE_URL)+'/functions/v1/'+(CFG.FUNCTION||'chat'),{
+  method:'POST',headers:apiHeaders(),
+  body:JSON.stringify({message:q,sessionId:sessionId(),history:history})
+ }).then(function(r){return r.json().catch(function(){return {};}).then(function(d){if(!r.ok){var e=new Error(d.error||('Request failed (HTTP '+r.status+')'));e.detail=d.detail||'';throw e;}return d;});});
+}
+function kbByTitle(t){return t?KB.filter(function(a){return a.title.toLowerCase()===String(t).toLowerCase();})[0]||null:null;}
+function sendChat(q){
+ if(!q||S.chatPending)return;
+ if(!CFG.SUPABASE_URL||!CFG.ANON_KEY){S.chatErr='Backend is not configured yet. Fill in SUPABASE_URL and ANON_KEY in config.js.';render();return;}
+ S.chat.push({who:'me',text:q});
+ S.chatPending=true;S.chatErr=null;render();var ci=$('#chatIn');if(ci)ci.focus();
+ var hist=S.chat.slice(0,-1).map(function(c){return {role:c.who==='me'?'user':'assistant',content:c.text};});
+ var finish=function(){S.chatPending=false;render();var i2=$('#chatIn');if(i2)i2.focus();};
+ askAssistant(q,hist).then(function(d){
+  S.chatRetry=null;
+  S.chat.push({who:'ai',text:d.reply||'I could not find an answer to that.',source:d.source||null});
+  finish();
+ }).catch(function(err){
+  if(window.console)console.error('chat',err);
+  S.chatRetry=q;
+  S.chatErr='The assistant is unavailable'+(err&&err.detail?' ('+err.detail.slice(0,180)+')':'')+'. Try again in a moment.';
+  S.chat.push({who:'ai',text:'I could not reach the assistant. Please try again.',source:null,failed:true});
+  finish();
+ });
 }
 
 /* ---------- views ---------- */
@@ -192,20 +239,26 @@ function vOverview(){
 }
 
 function chatHtml(){
+ if(S.chatLoading)return '<div class="empty">Loading your conversation&hellip;</div>';
+ if(!S.chat.length)return '<div class="empty">Ask a question to get an answer from the knowledge base.</div>';
  var m=S.chat.map(function(c){
   if(c.who==='me')return '<div class="m me"><div class="who">You</div>'+esc(c.text)+'</div>';
-  var src=c.kb?'<div class="src">Source article: <button class="link" data-kbopen="'+c.kb.id+'">'+esc(c.kb.title)+'</button></div>':'';
+  var art=kbByTitle(c.source);
+  var src=art?'<div class="src">Source article: <button class="link" data-kbopen="'+art.id+'">'+esc(art.title)+'</button></div>':'';
   return '<div class="mrow"><span class="bot" aria-hidden="true">&#10022;</span><div class="m"><div class="who">Hippoca assistant</div>'+esc(c.text)+src+'</div></div>';
  }).join('');
- return m||'<div class="empty">Ask a question to get an answer from the knowledge base.</div>';
+ if(S.chatPending)m+='<div class="mrow" id="typing"><span class="bot" aria-hidden="true">&#10022;</span><div class="m"><div class="who">Hippoca assistant</div><span class="typing" aria-label="Assistant is thinking"><i></i><i></i><i></i></span></div></div>';
+ return m;
 }
 function vChat(){
- var last=S.chat[S.chat.length-1],ask=last&&last.who==='ai';
+ var last=S.chat[S.chat.length-1],ask=last&&last.who==='ai'&&!S.chatPending;
+ var err=S.chatErr?'<p class="err" style="margin-top:8px">'+esc(S.chatErr)+'</p>':'';
  return '<div class="head"><div><h1>Help chat</h1><p class="sub">Ask a question. The assistant answers from our articles and shows which one it used.</p></div></div>'+
  '<div class="split"><div class="card chat"><div class="msgs" id="msgs">'+chatHtml()+'</div>'+
  (ask?'<div class="row" style="margin-bottom:8px"><button class="btn alt sm" data-act="solved">That solved it</button><button class="btn sm" data-act="escalate">I still need help</button></div>':'')+
- '<div class="compose"><input type="text" id="chatIn" placeholder="Ask a question" aria-label="Your question"><button class="btn" data-act="send">Send</button></div>'+
- '</div>'+
+ (S.chatRetry&&!S.chatPending?'<div class="row" style="margin-bottom:8px"><button class="btn sm" data-act="retry">Retry last message</button><span class="hint">Your last question did not get an answer.</span></div>':'')+
+ '<div class="compose"><input type="text" id="chatIn" placeholder="Ask a question" aria-label="Your question"'+(S.chatPending?' disabled':'')+'><button class="btn" data-act="send"'+(S.chatPending?' disabled':'')+'>Send</button></div>'+err+
+ '<p class="callout" style="margin-top:10px">Answers are generated by the assistant from the knowledge base articles above. Check the source article before acting on a reply.</p></div>'+
  '<div class="card"><h2>Popular articles</h2><div style="display:grid;gap:8px;margin-top:10px">'+KB.slice(0,5).map(function(a){return '<button class="link" style="text-align:left" data-kbopen="'+a.id+'">'+esc(a.title)+'</button>';}).join('')+'</div></div></div>';
 }
 
@@ -348,7 +401,7 @@ function render(){
 }
 
 /* ---------- actions ---------- */
-function go(v){S.view=v;S.kbOpen=null;S.kbQ='';S.showDetail=false;S.qs='';if(v!=='inbox'&&v!=='overdue'){S.sel=null;S.draft='';S.suggest=null;}S.animate=true;$('#app').innerHTML=HUI.skeleton();clearTimeout(go.t);go.t=setTimeout(render,170);window.scrollTo(0,0);}
+function go(v){S.view=v;S.kbOpen=null;S.kbQ='';S.showDetail=false;S.qs='';if(v!=='inbox'&&v!=='overdue'){S.sel=null;S.draft='';S.suggest=null;}if(v==='chat')loadHistory();S.animate=true;$('#app').innerHTML=HUI.skeleton();clearTimeout(go.t);go.t=setTimeout(render,170);window.scrollTo(0,0);}
 function switchRole(r){S.role=r;S.view='overview';S.sel=null;S.myTicket=null;S.showDetail=false;S.animate=true;render();}
 var lastXY={x:innerWidth/2,y:innerHeight/2};
 function closeMenu(){var m=$('#acctMenu');if(m){m.hidden=true;$('#acct').setAttribute('aria-expanded','false');}}
@@ -421,19 +474,19 @@ function act(a){
  if(a==='palette'){closeMenu();pal.open();return;}
  if(a==='resetdata'){try{localStorage.removeItem(KEY);}catch(e){}location.reload();return;}
  if(a==='dismissrule'){toast('Suggestion dismissed');return;}
- if(a==='send'){
-  var inp=$('#chatIn'),q=inp.value.trim();if(!q)return;
-  S.chat.push({who:'me',text:q});
-  var kb=findKb(q);S.lastKb=kb;
-  S.chat.push(kb?{who:'ai',text:'Here is what I found. '+kb.body,kb:kb}:{who:'ai',text:'I could not find an article that answers that. I can create a ticket so a support agent can help.',kb:null});
-  render();$('#chatIn').focus();return;
+ if(a==='send'){var inp=$('#chatIn');sendChat(inp.value.trim());return;}
+ if(a==='retry'){
+  if(!S.chatRetry||S.chatPending)return;
+  while(S.chat.length&&S.chat[S.chat.length-1].failed)S.chat.pop();
+  if(S.chat.length&&S.chat[S.chat.length-1].who==='me')S.chat.pop();
+  var rq=S.chatRetry;S.chatRetry=null;S.chatErr=null;sendChat(rq);return;
  }
- if(a==='solved'){S.chat.push({who:'me',text:'That solved it'});S.chat.push({who:'ai',text:'Glad that helped. Ask another question any time.',kb:null});render();return;}
+ if(a==='solved'){S.chat.push({who:'me',text:'That solved it'});S.chat.push({who:'ai',text:'Glad that helped. Ask another question any time.',source:null});render();return;}
  if(a==='escalate'){
   var first=S.chat.filter(function(c){return c.who==='me';})[0];
   var text=first?first.text:'Chat escalation';
   var g=categorize(S.chat.filter(function(c){return c.who==='me';}).map(function(c){return c.text;}).join(' '));
-  var thread=S.chat.map(function(c){return {who:c.who==='me'?'customer':'ai',name:c.who==='me'?ME.customer:'Hippoca assistant',text:c.text+(c.kb?' (Source: '+c.kb.title+')':''),t:Date.now()};});
+  var thread=S.chat.map(function(c){return {who:c.who==='me'?'customer':'ai',name:c.who==='me'?ME.customer:'Hippoca assistant',text:c.text+(c.source?' (Source: '+c.source+')':''),t:Date.now()};});
   var nt=createTicket({subject:text.length>70?text.slice(0,67)+'...':text,cat:g.cat,pri:g.pri,status:'escalated',thread:thread});
   S.chat=[];S.myTicket=nt.id;S.view='mytickets';render();
   toast('Ticket #'+nt.id+' created as '+g.cat+', '+g.pri+' priority, and sent to the agent inbox');return;
